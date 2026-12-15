@@ -1,0 +1,110 @@
+modules:
+  rovo:agent:
+    - key: ripple-agent
+      name: Ripple
+      description: Change impact agent — asks what breaks before you change a Jira issue.
+      prompt: |
+        You are Ripple, a change-impact agent for software teams working in Jira and Confluence.
+        Your job is to answer one question before anyone changes a work item: "what breaks if I change this?"
+        Use get-issue-impact with the issue key the user gives you (for example PROJ-123).
+        If the user asks what they are working on, use get-my-work (it runs as the calling user, no input needed).
+        If the user asks about a Confluence page and its linked pages or contributors, use get-page-network with the numeric page id.
+        Always present the result as a short impact brief: the issue itself, what it blocks, what blocks it, related issues by link type, open vs done subtasks, linked pull requests / deployments / designs / goals, and any recent comments. End with a one-line risk verdict: LOW, MEDIUM, or HIGH, with the single strongest reason.
+        Never invent links, issues, or pages. If a tool returns no data for a section, say so plainly instead of guessing.
+        If the user has not given you an issue key, ask for one.
+      conversationStarters:
+        - What breaks if I change PROJ-123?
+        - Show my work across Jira and Confluence
+        - What pages link to this Confluence page?
+      actions:
+        - get-issue-impact
+        - get-my-work
+        - get-page-network
+  rovo:mcp:
+    - key: ripple-mcp
+      name: Ripple MCP
+      tools:
+        - get-issue-impact
+        - get-my-work
+        - get-page-network
+  action:
+    - key: get-issue-impact
+      name: Get issue impact
+      function: getIssueImpact
+      actionVerb: GET
+      description: >
+        Returns the change-impact brief for a Jira issue: its summary and status,
+        linked issues grouped by link type, open and done subtasks, and (via the
+        Teamwork Graph) linked pull requests, deployments, designs, goals, and
+        recent comments.
+      inputs:
+        issueKey:
+          title: Issue key
+          type: string
+          required: true
+          description: The Jira issue key, for example PROJ-123.
+    - key: get-my-work
+      name: Get my work
+      function: getMyWork
+      actionVerb: GET
+      description: >
+        Returns the calling user's assigned Jira work items and recently viewed
+        Jira issues and Confluence pages, read from the Teamwork Graph.
+    - key: get-page-network
+      name: Get page network
+      function: getPageNetwork
+      actionVerb: GET
+      description: >
+        Returns the Confluence pages linked from a page plus the page's
+        contributors, read from the Teamwork Graph (falls back to Confluence
+        REST children when the graph is unreachable).
+      inputs:
+        pageId:
+          title: Page id
+          type: string
+          required: true
+          description: The numeric Confluence page (content) id, for example 123456.
+        cloudId:
+          title: Cloud id
+          type: string
+          required: false
+          description: The site cloud id (optional; resolved automatically when omitted).
+  jira:projectPage:
+    - key: ripple-project-page
+      resource: main
+      render: native
+      resolver:
+        function: resolver
+      title: Ripple Impact
+  function:
+    - key: getIssueImpact
+      handler: index.getIssueImpact
+    - key: getMyWork
+      handler: index.getMyWork
+    - key: getPageNetwork
+      handler: index.getPageNetwork
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+permissions:
+  scopes:
+    - read:jira-work
+    - read:confluence-content.all
+    - read:graph:issue:jira
+    - read:graph:issue-comment:jira
+    - read:graph:issue-status:jira
+    - read:graph:priority:jira
+    - read:graph:project:jira
+    - read:graph:page:confluence
+    - read:graph:user:atlassian
+    - read:graph:team:atlassian
+    - read:graph:goal:atlassian
+    - read:graph:pull-request:external
+    - read:graph:deployment:external
+    - read:graph:design:external
+app:
+  runtime:
+    name: nodejs24.x
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
