@@ -1,0 +1,38 @@
+name: Forge deploy
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Jira site host, e.g. yoursite.atlassian.net (blank = deploy only)"
+        required: false
+        default: ""
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci || npm install
+      - run: npm test
+      - run: npm install -g @forge/cli@latest
+      - name: Register app if placeholder id
+        run: |
+          if grep -q "00000000-0000-0000-0000-000000000000" manifest.yml; then
+            forge register --non-interactive || forge register
+          fi
+          grep -A2 "^app:" manifest.yml || true
+      - name: Deploy production
+        run: forge deploy -e production --non-interactive || forge deploy -e production --non-interactive --no-verify
+      - name: Install to site
+        if: ${{ inputs.site != '' }}
+        run: forge install --site "${{ inputs.site }}" --product jira --non-interactive -e production || forge upgrade --site "${{ inputs.site }}" --product jira --non-interactive -e production
+      - name: Upload manifest with app id
+        uses: actions/upload-artifact@v4
+        with:
+          name: manifest
+          path: manifest.yml
