@@ -126,7 +126,8 @@ export async function getPageNetwork(payload) {
 }
 
 // ---- UI Kit resolver (jira:projectPage) ----
-const resolver = new Resolver();
+const ResolverClass = Resolver.default ?? Resolver;
+const resolver = new ResolverClass();
 
 resolver.define('getImpact', async (req) => {
   const issueKey = String((req.payload && req.payload.issueKey) || '').trim().toUpperCase();
