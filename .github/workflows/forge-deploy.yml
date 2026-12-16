@@ -21,6 +21,7 @@ jobs:
       - run: npm test
       - run: npm install -g @forge/cli@latest
       - run: forge settings set usage-analytics false
+      - run: forge settings set developer-space-id 1007225f-5ba0-487b-abf7-5db4603492b7
       - name: Register app if placeholder id
         run: |
           if grep -q "00000000-0000-0000-0000-000000000000" manifest.yml; then
